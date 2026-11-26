@@ -11,6 +11,9 @@ const TRUCK_BED_Y = GROUND_Y - 40;
 const HELI_HOOK = 38;
 const COLORS = ['#c0392b', '#2e6fb7', '#2e8b57', '#e67e22', '#f1c40f', '#7f8c8d', '#8e44ad', '#16a085', '#a0522d', '#d35400'];
 
+/* Branding / settings (filled in by settings.js) */
+const brand = { line: 'WINNER LINES', logo: null, bg: null, dim: 15, bgPos: 50 };
+
 /* ====================== Random helpers ====================== */
 function randInt(n) {
   if (window.crypto && crypto.getRandomValues) {
@@ -32,8 +35,8 @@ function resetWorld() {
     group:  { x: QUAY_GX, y: GROUND_Y - PH, s: QUAY_S, bobAmt: 0, frame: 1, visible: false, layer: 'ground' },
     heli:   { x: -250, y: 110, visible: false, attached: false, L: 150 },
     crane:  { tx: 700, hook: BEAM_Y + 45 },
-    truck:  { x: TRUCK_OFF_X, item: null, cScale: 1, glow: false },
-    carried: null, confetti: []
+    truck:  { x: TRUCK_OFF_X, item: null, cScale: 1, glow: false, open: 0 },
+    carried: null, confetti: [], sparks: []
   });
 }
 resetWorld();
@@ -132,12 +135,22 @@ function drawSky(c, t) {
   const g = c.createLinearGradient(0, 0, 0, 400);
   g.addColorStop(0, '#4fb0ee'); g.addColorStop(1, '#d9f2ff');
   c.fillStyle = g; c.fillRect(0, 0, W, 400);
-  c.fillStyle = '#fff3b0'; blob(c, 1080, 90, 38);
-  c.fillStyle = 'rgba(255,255,255,.92)';
-  CLOUDS.forEach(cl => {
-    const x = ((cl.x + t * cl.v) % (W + 300)) - 150, s = cl.s;
-    blob(c, x, cl.y, 22 * s); blob(c, x + 26 * s, cl.y - 10 * s, 28 * s); blob(c, x + 56 * s, cl.y, 22 * s); blob(c, x + 28 * s, cl.y + 8 * s, 24 * s);
-  });
+
+  const im = brand.bg;
+  if (im && im.naturalWidth) {
+    // "cover" crop of the photo into the sky area (W x 400); bgPos moves the visible band up/down
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    const s = Math.max(W / iw, 400 / ih), sw = W / s, sh = 400 / s;
+    c.drawImage(im, (iw - sw) / 2, (ih - sh) * (brand.bgPos / 100), sw, sh, 0, 0, W, 400);
+    if (brand.dim > 0) { c.fillStyle = `rgba(0,0,0,${brand.dim / 100})`; c.fillRect(0, 0, W, 400); }
+  } else {
+    c.fillStyle = '#fff3b0'; blob(c, 1080, 90, 38);
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    CLOUDS.forEach(cl => {
+      const x = ((cl.x + t * cl.v) % (W + 300)) - 150, s = cl.s;
+      blob(c, x, cl.y, 22 * s); blob(c, x + 26 * s, cl.y - 10 * s, 28 * s); blob(c, x + 56 * s, cl.y, 22 * s); blob(c, x + 28 * s, cl.y + 8 * s, 24 * s);
+    });
+  }
   c.fillStyle = '#8ec9b5'; c.beginPath(); c.moveTo(560, 400);
   [[700, 355], [820, 385], [960, 340], [1100, 380], [1280, 350]].forEach(p => c.lineTo(p[0], p[1]));
   c.lineTo(1280, 400); c.closePath(); c.fill();
@@ -162,20 +175,44 @@ function drawSeaFront(c, t) {
 /* ====================== Ship ====================== */
 function drawShip(c, t) {
   c.save(); c.translate(0, bobY(t));
+  // hull
   c.beginPath();
   c.moveTo(SHIP_X0 - 14, DECK_Y - 12); c.lineTo(SHIP_X0 + 34, DECK_Y); c.lineTo(SHIP_X1, DECK_Y);
   c.lineTo(SHIP_X1 - 30, DECK_Y + 66); c.lineTo(SHIP_X0 + 60, DECK_Y + 66); c.closePath();
   c.fillStyle = '#22313f'; c.fill();
   c.save(); c.clip(); c.fillStyle = '#b03a2e'; c.fillRect(SHIP_X0 - 20, DECK_Y + 36, SHIP_X1 - SHIP_X0 + 40, 40); c.restore();
   c.fillStyle = '#ecf0f1'; c.fillRect(SHIP_X0 + 40, DECK_Y + 10, SHIP_X1 - SHIP_X0 - 80, 4);
-  c.font = 'bold 14px Arial'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('WINNER LINES', SHIP_X0 + 90, DECK_Y + 31);
-  // bridge
-  c.fillStyle = '#ecf0f1'; c.fillRect(1172, DECK_Y - 70, 90, 70); c.fillRect(1190, DECK_Y - 104, 60, 34);
+
+  // line name (shrinks to fit)
+  const txt = brand.line || 'WINNER LINES', maxW = 480;
+  let fs = 16;
+  c.font = `bold ${fs}px Arial`;
+  const tw = c.measureText(txt).width;
+  if (tw > maxW) { fs = Math.max(8, fs * maxW / tw); c.font = `bold ${fs}px Arial`; }
+  c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.fillText(txt, SHIP_X0 + 90, DECK_Y + 31);
+
+  // cabin (bigger) + upper bridge
+  const CX0 = 1150, CX1 = 1268;
+  c.fillStyle = '#ecf0f1';
+  c.fillRect(CX0, DECK_Y - 96, CX1 - CX0, 96);            // main white wall
+  c.fillRect(1166, DECK_Y - 134, 94, 38);                  // upper bridge
+  c.fillStyle = 'rgba(0,0,0,.07)'; c.fillRect(CX0, DECK_Y - 96, CX1 - CX0, 3);
   c.fillStyle = '#2c3e50';
-  for (let i = 0; i < 4; i++) c.fillRect(1180 + i * 20, DECK_Y - 56, 14, 12);
-  c.fillRect(1196, DECK_Y - 96, 48, 14);
-  c.fillStyle = '#c0392b'; c.fillRect(1226, DECK_Y - 134, 22, 30);
-  c.fillStyle = '#111'; c.fillRect(1226, DECK_Y - 134, 22, 6);
+  for (let i = 0; i < 5; i++) c.fillRect(1160 + i * 21, DECK_Y - 86, 14, 12);   // cabin windows (top of the wall)
+  c.fillRect(1172, DECK_Y - 126, 82, 14);                                       // bridge windows
+  // funnel
+  c.fillStyle = '#c0392b'; c.fillRect(1226, DECK_Y - 166, 22, 32);
+  c.fillStyle = '#111'; c.fillRect(1226, DECK_Y - 166, 22, 6);
+
+  // logo area: below the windows, above the hull line
+  const lg = brand.logo;
+  if (lg && lg.naturalWidth) {
+    const bx = 1157, by = DECK_Y - 66, bw = 104, bh = 58;
+    const s = Math.min(bw / lg.naturalWidth, bh / lg.naturalHeight);
+    const dw = lg.naturalWidth * s, dh = lg.naturalHeight * s;
+    c.drawImage(lg, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+  }
   c.restore();
 }
 
@@ -259,7 +296,11 @@ function drawTruck(c) {
     for (let k = 0; k < 4; k++) { const a = x / 15 + k * Math.PI / 2; c.moveTo(wx, wy); c.lineTo(wx + Math.cos(a) * 7, wy + Math.sin(a) * 7); }
     c.stroke();
   });
-  if (tr.item) drawContainer(c, tr.item, x, TRUCK_BED_Y - (tr.cScale - 1) * 18, tr.cScale, tr.glow);
+  if (tr.item) {
+    const cb = TRUCK_BED_Y - (tr.cScale - 1) * 18;
+    drawContainer(c, tr.item, x, cb, tr.cScale, tr.glow);
+    drawContainerOpen(c, tr.item, x, cb, tr.cScale, tr.open);
+  }
   c.restore();
 }
 
@@ -316,6 +357,48 @@ function drawConfetti(c) {
   });
 }
 
+/* ====================== Container opening + text sparks ====================== */
+function drawContainerOpen(c, it, cx, bottom, s, o) {
+  if (o <= 0) return;
+  const w = CW * s, h = CH * s, top = bottom - h, bh = 170 * o;
+  c.save();
+  const g = c.createLinearGradient(0, top, 0, top - bh);
+  g.addColorStop(0, `rgba(255,236,140,${0.85 * o})`); g.addColorStop(1, 'rgba(255,236,140,0)');
+  c.fillStyle = g; c.beginPath();
+  c.moveTo(cx - w * 0.38, top); c.lineTo(cx + w * 0.38, top);
+  c.lineTo(cx + w * 0.62, top - bh); c.lineTo(cx - w * 0.62, top - bh); c.closePath(); c.fill();
+  c.translate(cx - w / 2, top); c.rotate(-o * 1.25);       // lid hinged on the left edge
+  c.fillStyle = it.color; c.fillRect(0, -5 * s, w, 5 * s);
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1.5; c.strokeRect(0, -5 * s, w, 5 * s);
+  c.restore();
+}
+function spawnSpark(x0, y0, x1, y1, ch) {
+  world.sparks.push({
+    x0, y0, x1, y1, x: x0, y: y0, ch, p: 0, sp: 0.7 + Math.random() * 0.5, size: 14 + Math.random() * 10,
+    cx: (x0 + x1) / 2 + (Math.random() - 0.5) * 120, cy: Math.min(y0, y1) - 40 - Math.random() * 90
+  });
+}
+function updateSparks(dt) {
+  world.sparks.forEach(s => {
+    s.p += dt * s.sp;
+    const p = Math.min(1, s.p), q = 1 - p;
+    s.x = q * q * s.x0 + 2 * q * p * s.cx + p * p * s.x1;
+    s.y = q * q * s.y0 + 2 * q * p * s.cy + p * p * s.y1;
+  });
+  world.sparks = world.sparks.filter(s => s.p < 1);
+}
+function drawSparks(c) {
+  if (!world.sparks.length) return;
+  c.save();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ffd54a'; c.shadowBlur = 8; c.fillStyle = '#fff3b0';
+  world.sparks.forEach(s => {
+    c.globalAlpha = Math.max(0, Math.min(1, (1 - s.p) * 4));
+    c.font = `bold ${s.size}px "Courier New", monospace`;
+    c.fillText(s.ch, s.x, s.y);
+  });
+  c.restore();
+}
+
 /* ====================== Main render ====================== */
 function renderScene(c, t) {
   world.t = t;
@@ -325,5 +408,5 @@ function renderScene(c, t) {
   if (world.group.layer !== 'air') drawGroup(c);
   drawTruck(c); drawCraneHook(c);
   if (world.group.layer === 'air') drawGroup(c);
-  drawHeliCables(c); drawHeli(c, t); drawConfetti(c);
+  drawHeliCables(c); drawHeli(c, t); drawConfetti(c); drawSparks(c);
 }

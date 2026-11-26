@@ -7,24 +7,75 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="frame">
+  <div class="frame" id="stage">
     <canvas id="scene"></canvas>
 
     <!-- Top-left: names -->
-    <section id="namesPanel" class="glass names-panel">
-      <button id="namesToggle" class="panel-head" type="button">
-        <span>📝 Names</span>
-        <span id="namesSummary" class="muted"></span>
-        <span class="chev">▾</span>
-      </button>
+    <section id="namesPanel" class="glass names-panel setup">
+      <div class="panel-head">
+        <button id="namesToggle" class="head-toggle" type="button">
+          <span>📝 Names</span>
+          <span id="namesSummary" class="muted"></span>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Settings">⚙️</button>
+        <button id="chevBtn" class="icon-btn chev" type="button" title="Collapse / expand">▾</button>
+      </div>
+
       <div class="names-body">
+        <div class="seg" role="group" aria-label="Mode">
+          <button id="modeSimple" type="button" class="on">🎯 Simple</button>
+          <button id="modeDetails" type="button">📋 With details</button>
+        </div>
+
         <textarea id="names" rows="9" spellcheck="false" placeholder="One name per line (max 25)&#10;Alice&#10;Bob&#10;Charlie"></textarea>
+
+        <div id="rowsWrap" class="rows-wrap">
+          <div id="rows" class="rows"></div>
+          <button id="addRowBtn" type="button" class="addrow">＋ Add name</button>
+          <p class="muted hint">📝 adds details (max 500 chars). Tip: paste lines like <b>Name - description</b>.</p>
+        </div>
+
         <div class="row">
           <span id="counter" class="counter">0/25</span>
           <button id="sampleBtn" class="link" type="button">Use sample</button>
         </div>
         <div id="messages"></div>
         <button id="loadBtn" class="primary" type="button">🚁 Load containers</button>
+      </div>
+
+      <!-- Settings popover (opens to the right of the panel) -->
+      <div id="settingsPop" class="settings-pop glass hidden">
+        <div class="sp-title"><span>⚙️ Settings</span><button id="spClose" class="icon-btn" type="button" title="Close">✕</button></div>
+
+        <label class="sp-field">Line name (on the ship)
+          <input id="setLine" type="text" maxlength="24" placeholder="WINNER LINES" spellcheck="false" autocomplete="off">
+        </label>
+
+        <div class="sp-field">Logo (on the cabin)
+          <div class="sp-file">
+            <img id="logoPrev" class="sp-prev hidden" alt="">
+            <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+            <button id="logoPick" type="button">Upload…</button>
+            <button id="logoDel" type="button" class="hidden">Remove</button>
+          </div>
+        </div>
+
+        <div class="sp-field">Background photo (behind the mountains)
+          <div class="sp-file">
+            <img id="bgPrev" class="sp-prev bg hidden" alt="">
+            <input id="bgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+            <button id="bgPick" type="button">Upload…</button>
+            <button id="bgDel" type="button" class="hidden">Remove</button>
+          </div>
+          <label class="sp-range">Dimming <input id="bgDim" type="range" min="0" max="70" step="5" value="15"> <span id="dimVal">15%</span></label>
+          <label class="sp-range">Position <input id="bgPos" type="range" min="0" max="100" step="5" value="50"> <span id="posVal">50%</span></label>
+        </div>
+
+        <div id="spMsg" class="sp-msg"></div>
+        <div class="row">
+          <span class="muted">Saved in this browser only</span>
+          <button id="spReset" type="button">Reset to default</button>
+        </div>
       </div>
     </section>
 
@@ -41,6 +92,19 @@
     <div id="banner" class="banner hidden">
       <div id="bannerLabel" class="banner-label"></div>
       <div id="bannerName" class="banner-name"></div>
+    </div>
+
+    <!-- Middle: cargo manifest with the winner's details -->
+    <div id="manifest" class="manifest">
+      <div class="mf-head"><span>📋 CARGO MANIFEST</span><span id="mfName" class="mf-name"></span></div>
+      <div id="mfBody" class="mf-body"><span id="mfShown"></span><span id="mfRest" class="mf-rest"></span></div>
+    </div>
+
+    <!-- Popup: details from the Winners list -->
+    <div id="infoPop" class="info-pop paper hidden">
+      <button id="popClose" class="pop-close" type="button" title="Close">✕</button>
+      <div class="mf-head"><span>📋 MANIFEST</span><span id="popName" class="mf-name"></span></div>
+      <div id="popText" class="pop-text"></div>
     </div>
 
     <!-- Bottom: status + controls -->
@@ -62,10 +126,26 @@
         </select>
       </label>
     </div>
+
+    <!-- Modal: edit details for one name -->
+    <div id="modal" class="modal hidden">
+      <div class="modal-card paper">
+        <div class="modal-title">📋 Details for <b id="mdName"></b></div>
+        <textarea id="mdText" rows="7" maxlength="500" placeholder="Anything you want to show when this name wins…"></textarea>
+        <div class="row">
+          <span id="mdCount" class="counter">0/500</span>
+          <span class="modal-btns">
+            <button id="mdCancel" type="button">Cancel</button>
+            <button id="mdSave" class="primary" type="button">Save</button>
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="js/sound.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
